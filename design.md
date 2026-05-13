@@ -47,7 +47,7 @@ Next.js (web/)
 ### 2.4 文字起こし・話者分離（transcribe.py）
 - 使用ライブラリ: WhisperX + pyannote.audio
 - モデル: `whisper large-v3`（精度重視）or `medium`（速度重視）
-- 話者分離: SPEAKER_00 / SPEAKER_01 → 手動で中谷/阪本にマッピング
+- 話者分離: SPEAKER_00 / SPEAKER_01 / SPEAKER_02... → 手動で中谷/阪本/ゲストにマッピング
 - 出力: `data/transcriptions/<episode_number>.json`
 - 出力フォーマット:
 ```json
@@ -62,8 +62,11 @@ Next.js (web/)
 ```
 
 ### 2.5 話者マッピング
-- 初回のみ: 各エピソードの最初の発言を確認して SPEAKER_00/01 を名前に対応づける
-- `data/speaker_mapping.json` に保存して以降は自動適用
+- 各エピソードごとに発言を確認して SPEAKER_XX を名前に対応づける
+- レギュラー回（2人）: SPEAKER_00/01 → 中谷/阪本
+- ゲスト回（3人以上）: SPEAKER_02以降 → ゲスト名（エピソードタイトルから判断）
+- `data/speaker_mapping.json` にエピソードごとに保存して自動適用
+- ゲスト名が不明な場合は「ゲスト」として保存
 
 ### 2.6 Supabaseインポート（import_to_supabase.py）
 - 500件/バッチでインポート
@@ -119,7 +122,7 @@ create index on utterances(speaker);
 ### 4.3 検索UIコンポーネント
 ```
 SearchBox        # キーワード入力
-SpeakerFilter    # 中谷 / 阪本 / 全員
+SpeakerFilter    # 中谷 / 阪本 / ゲスト / 全員
 ResultCard       # 検索結果1件
   - 話者名バッジ
   - 発言テキスト
