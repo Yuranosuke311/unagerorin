@@ -1,0 +1,7 @@
+.env
+data/audio/
+data/transcripts/
+data/transcriptions/
+__pycache__/
+*.pyc
+.venv/
