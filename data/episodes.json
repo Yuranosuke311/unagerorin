@@ -1958,5 +1958,21 @@
     "audio_url": "https://traffic.megaphone.fm/RKL9134602914.mp3",
     "spotify_url": null,
     "youtube_id": null
+  },
+  {
+    "episode_number": 1001,
+    "title": "傑作選 #1　ショウタとカネ",
+    "published_at": "2021-07-10",
+    "audio_url": "https://traffic.megaphone.fm/RKL2540762759.mp3?updated=1690814059",
+    "spotify_url": null,
+    "youtube_id": null
+  },
+  {
+    "episode_number": 1002,
+    "title": "傑作選 #2　小僧解体新書",
+    "published_at": "2021-07-24",
+    "audio_url": "https://traffic.megaphone.fm/RKL6653639191.mp3?updated=1690814059",
+    "spotify_url": null,
+    "youtube_id": null
   }
 ]
