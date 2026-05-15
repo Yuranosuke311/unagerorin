@@ -1,7 +1,15 @@
+# 環境変数・シークレット
 .env
-data/audio/
-data/transcripts/
-data/transcriptions/
+.env.*
+
+# Pythonキャッシュ・仮想環境
 __pycache__/
 *.pyc
 .venv/
+
+# 音声・文字起こしデータ（大容量）
+data/audio/
+data/transcriptions/
+
+# Claude Code 内部ファイル
+.claude/
