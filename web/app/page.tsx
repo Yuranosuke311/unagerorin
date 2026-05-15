@@ -56,6 +56,18 @@ function highlight(text: string, query: string): React.ReactNode {
   );
 }
 
+function ExampleChip({ label, onClick }: { label: string; onClick: (v: string) => void }) {
+  return (
+    <button
+      type="button"
+      onClick={() => onClick(label)}
+      className="inline-block bg-orange-50 text-orange-600 border border-orange-200 rounded-full px-2 py-0.5 font-mono text-xs hover:bg-orange-100 transition-colors cursor-pointer"
+    >
+      {label}
+    </button>
+  );
+}
+
 function Deco() {
   const c = "absolute pointer-events-none";
   return (
@@ -171,12 +183,12 @@ export default function Home() {
         </div>
 
         {/* 検索フォーム */}
-        <form onSubmit={handleSearch} className="flex gap-2 mb-6">
+        <form onSubmit={handleSearch} className="flex gap-2 mb-2">
           <input
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="キーワードを入力..."
+            placeholder="キーワード、話数、または「#100 誕生日」"
             className="flex-1 px-4 py-3 rounded-xl bg-white border-2 border-gray-200 focus:outline-none focus:border-orange-400 text-gray-800 placeholder-gray-400 shadow-sm"
           />
           <button
@@ -187,6 +199,19 @@ export default function Home() {
             {loading ? "検索中..." : "検索"}
           </button>
         </form>
+
+        {/* 使い方ヒント */}
+        {!searched && (
+          <div className="mb-6 text-xs text-gray-400 space-y-1.5 px-1">
+            <p className="font-semibold text-gray-500">使い方</p>
+            <div className="flex flex-wrap gap-x-4 gap-y-1">
+              <span>🔍 キーワードで検索 → <ExampleChip label="イギギギ" onClick={setQuery} /></span>
+              <span>📺 話数で検索 → <ExampleChip label="#100" onClick={setQuery} /> <ExampleChip label="100話" onClick={setQuery} /></span>
+              <span>🎯 絞り込み → <ExampleChip label="#5 ビキニ" onClick={setQuery} /></span>
+            </div>
+            <p className="text-gray-400">ひらがな・カタカナはどちらで入力しても検索できます</p>
+          </div>
+        )}
 
         {/* 件数 */}
         {searched && !loading && (
