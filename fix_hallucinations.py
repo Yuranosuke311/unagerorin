@@ -89,7 +89,18 @@ def check(path: Path) -> tuple[bool, str]:
 def main() -> None:
     do_fix = "--fix" in sys.argv
 
-    files = sorted(TRANSCRIPTION_DIR.glob("*.json"), key=lambda f: int(f.stem))
+    start = 1
+    end = 9999
+    for arg in sys.argv[1:]:
+        if arg.startswith("--from="):
+            start = int(arg.split("=")[1])
+        elif arg.startswith("--to="):
+            end = int(arg.split("=")[1])
+
+    files = sorted(
+        (f for f in TRANSCRIPTION_DIR.glob("*.json") if start <= int(f.stem) <= end),
+        key=lambda f: int(f.stem),
+    )
     if not files:
         print("文字起こしファイルが見つかりません。")
         return

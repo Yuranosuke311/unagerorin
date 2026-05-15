@@ -3,8 +3,10 @@
 import { useState } from "react";
 import { supabase, SearchResult } from "@/lib/supabase";
 
+// YouTube へのディープリンク。2秒前から再生して聴き始めの文脈を補う
 function toYouTubeUrl(youtubeId: string, startSec: number): string {
-  return `https://www.youtube.com/watch?v=${youtubeId}&t=${Math.floor(startSec)}`;
+  const t = Math.max(0, Math.floor(startSec) - 2);
+  return `https://www.youtube.com/watch?v=${youtubeId}&t=${t}`;
 }
 
 function formatTime(sec: number): string {
@@ -13,12 +15,38 @@ function formatTime(sec: number): string {
   return `${m}:${s.toString().padStart(2, "0")}`;
 }
 
+// ひらがな → カタカナ（U+3041–U+3096 → U+30A1–U+30F6）
+function toKatakana(str: string): string {
+  return str.replace(/[ぁ-ゖ]/g, ch =>
+    String.fromCharCode(ch.charCodeAt(0) + 0x60)
+  );
+}
+
+// カタカナ → ひらがな（U+30A1–U+30F6 → U+3041–U+3096）
+function toHiragana(str: string): string {
+  return str.replace(/[ァ-ヶ]/g, ch =>
+    String.fromCharCode(ch.charCodeAt(0) - 0x60)
+  );
+}
+
+/**
+ * 検索バリアントを生成する。
+ * NFKC 正規化（全角英数→半角、互換漢字の統一）＋ひらがな・カタカナ両形。
+ */
+function getSearchVariants(query: string): string[] {
+  const base = query.normalize("NFKC");
+  const variants = new Set([base, toKatakana(base), toHiragana(base)]);
+  return [...variants].filter(Boolean);
+}
+
 function highlight(text: string, query: string): React.ReactNode {
   if (!query) return text;
-  const escaped = query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const parts = text.split(new RegExp(`(${escaped})`, "gi"));
+  const variants = getSearchVariants(query);
+  const escaped = variants.map(v => v.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  const parts = text.split(new RegExp(`(${escaped.join("|")})`, "gi"));
+  const matchRe = new RegExp(`^(${escaped.join("|")})$`, "i");
   return parts.map((part, i) =>
-    part.toLowerCase() === query.toLowerCase() ? (
+    matchRe.test(part) ? (
       <mark key={i} className="bg-yellow-300 rounded-sm px-0.5 text-gray-900">
         {part}
       </mark>
@@ -59,6 +87,33 @@ const CARD_ACCENTS = [
   "border-l-teal-400",
 ];
 
+/**
+ * クエリから話数を抽出する。
+ * 対応パターン: "#5", "5話", "第5回", "第5話", "ep5", "5" (単独数字)
+ * 返り値: { epNum: number | null, keyword: string } — epNum は検出した話数、keyword は残りのテキスト
+ */
+function parseQuery(raw: string): { epNum: number | null; keyword: string } {
+  const s = raw.trim();
+
+  // "#5", "ep5", "EP.5" など
+  const m1 = s.match(/^(?:#|[Ee][Pp]\.?\s*)(\d+)\s*(.*)/);
+  if (m1) return { epNum: parseInt(m1[1]), keyword: m1[2].trim() };
+
+  // "第5回", "第5話"
+  const m2 = s.match(/^第\s*(\d+)\s*[回話]\s*(.*)/);
+  if (m2) return { epNum: parseInt(m2[1]), keyword: m2[2].trim() };
+
+  // "5話"
+  const m3 = s.match(/^(\d+)\s*話\s*(.*)/);
+  if (m3) return { epNum: parseInt(m3[1]), keyword: m3[2].trim() };
+
+  // 単独の数字のみ（前後に文字なし）
+  const m4 = s.match(/^(\d+)$/);
+  if (m4) return { epNum: parseInt(m4[1]), keyword: "" };
+
+  return { epNum: null, keyword: s };
+}
+
 export default function Home() {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SearchResult[]>([]);
@@ -72,11 +127,25 @@ export default function Home() {
     setLoading(true);
     setSearched(true);
 
-    const { data, error } = await supabase
-      .from("search_results")
-      .select("*")
-      .ilike("text", `%${query.trim()}%`)
+    const { epNum, keyword } = parseQuery(query.trim());
+
+    let q = supabase.from("search_results").select("*");
+
+    if (epNum !== null) {
+      // 話数フィルタ
+      q = q.eq("episode_number", epNum);
+    }
+
+    if (keyword) {
+      // キーワードフィルタ（ひらがな・カタカナ両対応）
+      const variants = getSearchVariants(keyword);
+      const orFilter = variants.map(v => `text.ilike.%${v}%`).join(",");
+      q = q.or(orFilter);
+    }
+
+    const { data, error } = await q
       .order("episode_number")
+      .order("start_sec")
       .limit(100);
 
     if (error) console.error(error);
@@ -149,7 +218,7 @@ export default function Home() {
                     {r.title}
                   </p>
                   <p className="text-gray-700 text-sm leading-relaxed">
-                    {highlight(r.text, query)}
+                    {highlight(r.text, parseQuery(query).keyword || query)}
                   </p>
                 </div>
 
