@@ -187,7 +187,10 @@ export default function Home() {
           <input
             type="text"
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              if (!e.target.value.trim()) { setResults([]); setSearched(false); }
+            }}
             placeholder="キーワード、話数、または「#100 誕生日」"
             className="flex-1 px-4 py-3 rounded-xl bg-white border-2 border-gray-200 focus:outline-none focus:border-orange-400 text-gray-800 placeholder-gray-400 shadow-sm"
           />
