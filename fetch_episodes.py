@@ -145,9 +145,10 @@ def fetch_youtube_ids(episodes: list[dict]) -> list[dict]:
             if result and result.get("entries"):
                 video = result["entries"][0]
                 ep_map[ep["episode_number"]]["youtube_id"] = video.get("id")
-                print(f"  #{ep['episode_number']}: {video.get('id')} ({video.get('title', '')[:40]})")
+                title = video.get('title', '')[:40].encode('cp932', errors='replace').decode('cp932')
+                print(f"  #{ep['episode_number']}: {video.get('id')} ({title})")
         except Exception as exc:
-            print(f"  #{ep['episode_number']}: YouTube ID取得失敗 — {exc}")
+            print(f"  #{ep['episode_number']}: YouTube ID error")
 
     return list(ep_map.values())
 
