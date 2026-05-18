@@ -341,7 +341,7 @@ export default function Home() {
       {/* フッター */}
       <footer className="relative z-10 text-center py-6 text-xs text-gray-400 border-t border-gray-100 space-y-1">
         <p>このサイトはファンが個人で作成した非公式・無料サービスです。収益化は一切行っておりません。</p>
-        <p>ラジオ関西・マユリカさん・吉本興業とは提携関係にありません。ラジオ関西に確認の上で運用しています。</p>
+        <p>ラジオ関西・マユリカさん・吉本興業とは一切提携・関係ありません。</p>
       </footer>
     </main>
   );
