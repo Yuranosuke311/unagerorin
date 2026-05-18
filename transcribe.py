@@ -25,7 +25,7 @@ import json_repair
 
 load_dotenv()
 
-MODEL = "gemini-3.1-flash-lite"
+MODEL = "gemini-3.1-flash"
 
 # GEMINI_API_KEY_1〜GEMINI_API_KEY_N をすべて読み込む
 API_KEYS = [
@@ -76,9 +76,10 @@ def transcribe_episode(audio_path: Path, api_key: str) -> list[dict]:
     response = None
     for attempt in range(4):
         client = genai.Client(api_key=api_key)
+        mime = "audio/mp4" if audio_path.suffix == ".m4a" else "audio/mpeg"
         uploaded = client.files.upload(
             file=audio_path,
-            config=types.UploadFileConfig(mime_type="audio/mpeg"),
+            config=types.UploadFileConfig(mime_type=mime),
         )
         try:
             response = client.models.generate_content(
@@ -156,7 +157,10 @@ def process_episode(ep_num: int, api_key: str) -> bool:
         print(f"  #{ep_num}: skip (already done)")
         return True
 
-    audio_path = AUDIO_DIR / f"{ep_num}.mp3"
+    # .m4a → .mp3 の順で探す（m4a を優先）
+    audio_path = AUDIO_DIR / f"{ep_num}.m4a"
+    if not audio_path.exists():
+        audio_path = AUDIO_DIR / f"{ep_num}.mp3"
     if not audio_path.exists():
         print(f"  #{ep_num}: 音声ファイルなし — スキップ")
         return False
