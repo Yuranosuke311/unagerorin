@@ -37,7 +37,7 @@ def import_episodes(client, episodes: list[dict]) -> None:
         }
         for ep in episodes
     ]
-    client.table("episodes").upsert(rows).execute()
+    client.table("episodes").upsert(rows, on_conflict="episode_number").execute()
     print(f"episodes: {len(rows)} 件 upsert 完了")
 
 

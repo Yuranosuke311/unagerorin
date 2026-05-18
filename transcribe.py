@@ -25,7 +25,7 @@ import json_repair
 
 load_dotenv()
 
-MODEL = "gemini-3.1-flash"
+MODEL = "gemini-2.5-flash"
 
 # GEMINI_API_KEY_1〜GEMINI_API_KEY_N をすべて読み込む
 API_KEYS = [
