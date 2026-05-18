@@ -56,6 +56,70 @@ function highlight(text: string, query: string): React.ReactNode {
   );
 }
 
+// NSKR と同手法: WebkitTextStroke + paintOrder: "stroke fill"
+// paintOrder により縁が文字の裏に回り、クリーンな輪郭になる
+// 色指定: マユリカの=ピンク / う・な=水色 / げ・ろ=黄緑 / り・ん=オレンジ / !!=濃いピンク
+function Logo() {
+  const STROKE      = "3px";
+  const STROKE_COLOR = "#1a1a1a";
+  const FONT         = "var(--font-dela), sans-serif";
+
+  const chars: { char: string; color: string; rotate: number; scale?: number }[] = [
+    { char: "う", color: "#40C8FF", rotate: -4 },
+    { char: "な", color: "#40C8FF", rotate:  2 },
+    { char: "げ", color: "#AAEE00", rotate: -2 },
+    { char: "ろ", color: "#AAEE00", rotate:  3 },
+    { char: "り", color: "#FF8C00", rotate: -3 },
+    { char: "ん", color: "#FF8C00", rotate:  2 },
+    { char: "!!", color: "#FF1493", rotate: -2, scale: 0.78 },
+  ];
+
+  return (
+    <div className="flex flex-col items-center select-none">
+      {/* マユリカの（ピンク） */}
+      <div className="flex items-center gap-0 mb-1">
+        {"マユリカの".split("").map((ch, i) => (
+          <span
+            key={i}
+            style={{
+              fontFamily: FONT,
+              fontSize: 20,
+              color: "#FF6BAE",
+              WebkitTextStroke: `2px ${STROKE_COLOR}`,
+              paintOrder: "stroke fill",
+              lineHeight: 1.2,
+            }}
+          >
+            {ch}
+          </span>
+        ))}
+      </div>
+
+      {/* うなげろりん!! */}
+      <div className="flex items-end" style={{ gap: 2 }}>
+        {chars.map(({ char, color, rotate, scale = 1 }, i) => (
+          <span
+            key={i}
+            style={{
+              fontFamily: FONT,
+              display: "inline-block",
+              fontSize: `${Math.round(52 * scale)}px`,
+              color,
+              WebkitTextStroke: `${STROKE} ${STROKE_COLOR}`,
+              paintOrder: "stroke fill",
+              transform: `rotate(${rotate}deg)`,
+              lineHeight: 1.05,
+              letterSpacing: "-1px",
+            }}
+          >
+            {char}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function ExampleChip({ label, onClick }: { label: string; onClick: (v: string) => void }) {
   return (
     <button
@@ -172,14 +236,9 @@ export default function Home() {
       <div className="max-w-2xl mx-auto px-4 py-10 relative z-10">
 
         {/* ロゴ */}
-        <div className="flex flex-col items-center mb-10">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src="/logo.png"
-            alt="マユリカのうなげろりん"
-            style={{ width: 320, mixBlendMode: "multiply" }}
-          />
-          <p className="text-gray-500 text-sm tracking-wide">キーワード検索</p>
+        <div className="flex flex-col items-center mb-8">
+          <Logo />
+          <p className="text-gray-500 text-sm tracking-wide mt-2">キーワード検索</p>
         </div>
 
         {/* 検索フォーム */}
@@ -280,8 +339,9 @@ export default function Home() {
       </div>
 
       {/* フッター */}
-      <footer className="relative z-10 text-center py-6 text-xs text-gray-400 border-t border-gray-100">
-        このサイトはファンが個人で作成した非公式サービスです。マユリカ・吉本興業とは一切関係ありません。
+      <footer className="relative z-10 text-center py-6 text-xs text-gray-400 border-t border-gray-100 space-y-1">
+        <p>このサイトはファンが個人で作成した非公式・無料サービスです。収益化は一切行っておりません。</p>
+        <p>ラジオ関西・マユリカさん・吉本興業とは提携関係にありません。ラジオ関西に確認の上で運用しています。</p>
       </footer>
     </main>
   );
