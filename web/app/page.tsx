@@ -9,6 +9,17 @@ function toYouTubeUrl(youtubeId: string, startSec: number): string {
   return `https://www.youtube.com/watch?v=${youtubeId}&t=${t}`;
 }
 
+function toXShareUrl(text: string, epNum: number, youtubeUrl: string | null): string {
+  const body = `#うなげろりん #${epNum}\n「${text.slice(0, 60)}${text.length > 60 ? "…" : ""}」`;
+  const params = new URLSearchParams({ text: body + (youtubeUrl ? `\n${youtubeUrl}` : "") });
+  return `https://twitter.com/intent/tweet?${params}`;
+}
+
+function toLineShareUrl(text: string, epNum: number, youtubeUrl: string | null): string {
+  const body = `#うなげろりん #${epNum}「${text.slice(0, 60)}${text.length > 60 ? "…" : ""}」${youtubeUrl ? ` ${youtubeUrl}` : ""}`;
+  return `https://social-plugins.line.me/lineit/share?url=${encodeURIComponent(youtubeUrl ?? "https://unagerorin.vercel.app")}&text=${encodeURIComponent(body)}`;
+}
+
 function formatTime(sec: number): string {
   const m = Math.floor(sec / 60);
   const s = Math.floor(sec % 60);
@@ -309,7 +320,7 @@ export default function Home() {
                   </p>
                 </div>
 
-                {/* リンク */}
+                {/* リンク・共有 */}
                 <div className="flex flex-col gap-1.5 shrink-0">
                   {r.youtube_id && (
                     <a
@@ -331,6 +342,23 @@ export default function Home() {
                       ♪ Spotify
                     </a>
                   )}
+                  {/* SNS 共有 */}
+                  <a
+                    href={toXShareUrl(r.text, r.episode_number, r.youtube_id ? toYouTubeUrl(r.youtube_id, r.start_sec) : null)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-xs px-3 py-1.5 bg-black text-white rounded-lg hover:bg-gray-800 transition-colors text-center whitespace-nowrap font-medium shadow-sm"
+                  >
+                    𝕏 シェア
+                  </a>
+                  <a
+                    href={toLineShareUrl(r.text, r.episode_number, r.youtube_id ? toYouTubeUrl(r.youtube_id, r.start_sec) : null)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-xs px-3 py-1.5 bg-[#06C755] text-white rounded-lg hover:bg-[#05a847] transition-colors text-center whitespace-nowrap font-medium shadow-sm"
+                  >
+                    LINE
+                  </a>
                 </div>
               </div>
             </div>
