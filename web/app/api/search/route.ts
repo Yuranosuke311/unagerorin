@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { MAX_QUERY_LENGTH, parseQuery, type SearchResult } from "@/lib/query";
+import { MAX_QUERY_LENGTH, parseQuery, parseSortOrder, type SearchResult } from "@/lib/query";
 import { createServerSupabase } from "@/lib/supabase-server";
 
 // 同じ検索語の結果は Vercel の CDN にキャッシュする。
@@ -21,6 +21,8 @@ export async function GET(request: NextRequest) {
   }
 
   const { epNum, keyword } = parseQuery(raw);
+  // 未指定・不正な値は既定（新しい順）にそろえる。CDN のキャッシュは URL ごとなので並び順ごとに別に持つ
+  const sort = parseSortOrder(request.nextUrl.searchParams.get("sort"));
   if (!keyword && epNum === null) {
     return errorResponse(400, "検索語を入力してください");
   }
@@ -30,6 +32,7 @@ export async function GET(request: NextRequest) {
   const { data, error } = await supabase.rpc("search_segments", {
     keyword,
     ep_num: epNum,
+    newest_first: sort === "new",
   });
   const dbMs = Math.round(performance.now() - startedAt);
 
