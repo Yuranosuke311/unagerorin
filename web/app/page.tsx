@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import {
   DEFAULT_SORT_ORDER,
   getHighlightVariants,
+  MAX_RESULTS,
   parseQuery,
   type SearchResult,
   type SortOrder,
@@ -256,6 +257,13 @@ export default function Home() {
     }
   }
 
+  // 並び順は「回の順番」を入れ替えるもので、同じ回の中は常に発言時刻順。
+  // そのため結果が 1 つの回だけのとき（話数を指定した検索も含む）は、切り替えても並びが変わらないので出さない。
+  // ただし件数が上限に達していれば、表示しきれていない別の回があるかもしれないので出す
+  const spansEpisodes = new Set(results.map(r => r.episode_number)).size > 1;
+  const mayHaveMore = results.length >= MAX_RESULTS && parseQuery(lastQuery).epNum === null;
+  const canSort = spansEpisodes || mayHaveMore;
+
   return (
     <main className="min-h-screen bg-white text-gray-800 relative overflow-hidden">
       <Deco />
@@ -301,6 +309,11 @@ export default function Home() {
           </div>
         )}
 
+        {/* 並び順。切り替えて検索し直している間も消さない（消えると押せたのか分からなくなる） */}
+        {searched && !errorMessage && canSort && (
+          <SortToggle value={sortOrder} onChange={handleSortChange} />
+        )}
+
         {/* 件数 */}
         {searched && !loading && (
           errorMessage ? (
@@ -308,17 +321,11 @@ export default function Home() {
               {errorMessage}
             </p>
           ) : (
-            <div className="mb-4">
-              {/* 話数を指定した検索は 1 回分の結果なので、並び替えは出さない */}
-              {results.length > 1 && parseQuery(lastQuery).epNum === null && (
-                <SortToggle value={sortOrder} onChange={handleSortChange} />
-              )}
-              <p className="text-sm text-gray-500 font-medium">
-                {results.length > 0
-                  ? `${results.length} 件見つかりました`
-                  : "該当する発言が見つかりませんでした"}
-              </p>
-            </div>
+            <p className="text-sm text-gray-500 font-medium mb-4">
+              {results.length > 0
+                ? `${results.length} 件見つかりました`
+                : "該当する発言が見つかりませんでした"}
+            </p>
           )
         )}
 

@@ -3,6 +3,9 @@
 /** 検索語の最大文字数。DB 側の search_segments も同じ値で切り詰める */
 export const MAX_QUERY_LENGTH = 100;
 
+/** 1 回の検索で返す最大件数。DB 側の search_segments の max_results（現在 100）と同じ値にする */
+export const MAX_RESULTS = 100;
+
 /** 話数として受け付ける上限（傑作選は 1001 以降の番号を使っている） */
 const MAX_EPISODE_NUMBER = 9999;
 
