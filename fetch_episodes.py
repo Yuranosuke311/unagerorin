@@ -29,7 +29,9 @@ load_dotenv()
 DATA_DIR = Path("data")
 OUTPUT_FILE = DATA_DIR / "episodes.json"
 SPOTIFY_SHOW_ID = "223Rj9cjUGjcCY1CUP4ahP"
-YOUTUBE_SEARCH_QUERY = "マユリカのうなげろりん"
+YOUTUBE_CHANNEL_VIDEOS_URL = "https://www.youtube.com/channel/UCUi00Bia46ldMzwEqniEZRQ/videos"
+# 「【動画版】#274 …」の番号部分
+YOUTUBE_TITLE_PATTERN = re.compile(r"【動画版】\s*#(\d+)")
 
 # #63 以降は YouTube にアーカイブあり（設計書より）
 YOUTUBE_START_EPISODE = 63
@@ -117,6 +119,25 @@ def _extract_episode_number(title: str) -> int | None:
     return None
 
 
+def fetch_channel_video_ids() -> dict[int, str]:
+    """公式チャンネルの動画一覧から {話数: 動画ID} を作る。
+
+    公式チャンネルは「【動画版】#274 …」の形式でポッドキャストと同じ番号を使っている。
+    キーワード検索の1件目を採ると別の回を拾うことがあるため、タイトルの番号で照合する。
+    """
+    ydl_opts = {"quiet": True, "extract_flat": True, "no_warnings": True}
+    with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+        info = ydl.extract_info(YOUTUBE_CHANNEL_VIDEOS_URL, download=False)
+
+    video_ids: dict[int, str] = {}
+    for entry in (info or {}).get("entries") or []:
+        m = YOUTUBE_TITLE_PATTERN.search(entry.get("title") or "")
+        if m:
+            # 一覧は新しい順。同じ番号が複数あれば新しい方（再アップロード）を優先する
+            video_ids.setdefault(int(m.group(1)), entry["id"])
+    return video_ids
+
+
 def fetch_youtube_ids(episodes: list[dict]) -> list[dict]:
     """#YOUTUBE_START_EPISODE 以降のエピソードにYouTube IDを付与する。
 
@@ -129,28 +150,19 @@ def fetch_youtube_ids(episodes: list[dict]) -> list[dict]:
     targets = [ep for ep in episodes if ep["episode_number"] >= YOUTUBE_START_EPISODE]
     print(f"\nYouTube ID取得対象: {len(targets)} 件 (#{YOUTUBE_START_EPISODE}〜)")
 
-    ydl_opts = {
-        "quiet": True,
-        "extract_flat": True,
-        "no_warnings": True,
-    }
-
-    ep_map = {ep["episode_number"]: ep for ep in episodes}
+    try:
+        video_ids = fetch_channel_video_ids()
+    except Exception as exc:
+        print(f"  YouTube 動画一覧の取得に失敗: {exc}")
+        return episodes
+    print(f"  チャンネル動画（番号付き）: {len(video_ids)} 件")
 
     for ep in targets:
-        query = f"{YOUTUBE_SEARCH_QUERY} #{ep['episode_number']}"
-        try:
-            with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-                result = ydl.extract_info(f"ytsearch1:{query}", download=False)
-            if result and result.get("entries"):
-                video = result["entries"][0]
-                ep_map[ep["episode_number"]]["youtube_id"] = video.get("id")
-                title = video.get('title', '')[:40].encode('cp932', errors='replace').decode('cp932')
-                print(f"  #{ep['episode_number']}: {video.get('id')} ({title})")
-        except Exception as exc:
-            print(f"  #{ep['episode_number']}: YouTube ID error")
+        video_id = video_ids.get(ep["episode_number"])
+        ep["youtube_id"] = video_id
+        print(f"  #{ep['episode_number']}: {video_id or '見つからず'}")
 
-    return list(ep_map.values())
+    return episodes
 
 
 def save(episodes: list[dict], path: Path = OUTPUT_FILE) -> None:

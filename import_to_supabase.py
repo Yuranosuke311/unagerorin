@@ -86,6 +86,9 @@ def main() -> None:
         if start <= int(f.stem) <= end
     ]
     print(f"インポート対象: {len(targets)} 件")
+    if not targets:
+        # 空のまま upsert すると PostgREST がエラーを返すので、何もせず終える
+        return
 
     # episodes を先に upsert
     target_eps = [ep_map[int(f.stem)] for f in targets if int(f.stem) in ep_map]
