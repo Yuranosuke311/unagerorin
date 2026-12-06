@@ -152,24 +152,35 @@ function Deco() {
   );
 }
 
-const SORT_LABELS: Record<SortOrder, string> = { new: "新しい順", old: "古い順" };
+const SORT_OPTIONS: { key: SortOrder; label: string; icon: string }[] = [
+  { key: "new", label: "新しい順", icon: "↓" },
+  { key: "old", label: "古い順", icon: "↑" },
+];
 
 function SortToggle({ value, onChange }: { value: SortOrder; onChange: (v: SortOrder) => void }) {
   return (
-    <div role="group" aria-label="並び順" className="inline-flex rounded-lg border border-gray-200 bg-white p-0.5 text-xs shadow-sm">
-      {(Object.keys(SORT_LABELS) as SortOrder[]).map(key => (
-        <button
-          key={key}
-          type="button"
-          aria-pressed={value === key}
-          onClick={() => onChange(key)}
-          className={`px-3 py-1 rounded-md font-medium transition-colors ${
-            value === key ? "bg-orange-500 text-white" : "text-gray-500 hover:bg-orange-50"
-          }`}
-        >
-          {SORT_LABELS[key]}
-        </button>
-      ))}
+    <div className="flex items-center gap-3 mb-3">
+      <span id="sort-label" className="text-sm font-bold text-gray-700 shrink-0 whitespace-nowrap">並び順</span>
+      <div
+        role="group"
+        aria-labelledby="sort-label"
+        className="flex flex-1 sm:flex-none rounded-xl border-2 border-orange-300 bg-white p-1 shadow-sm"
+      >
+        {SORT_OPTIONS.map(({ key, label, icon }) => (
+          <button
+            key={key}
+            type="button"
+            aria-pressed={value === key}
+            onClick={() => onChange(key)}
+            className={`flex-1 sm:flex-none sm:min-w-28 px-3 py-2 rounded-lg whitespace-nowrap text-sm font-bold transition-colors ${
+              value === key ? "bg-orange-500 text-white shadow" : "text-gray-600 hover:bg-orange-50"
+            }`}
+          >
+            <span aria-hidden="true" className="mr-1">{icon}</span>
+            {label}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }
@@ -297,16 +308,16 @@ export default function Home() {
               {errorMessage}
             </p>
           ) : (
-            <div className="flex items-center justify-between gap-3 mb-4 flex-wrap">
+            <div className="mb-4">
+              {/* 話数を指定した検索は 1 回分の結果なので、並び替えは出さない */}
+              {results.length > 1 && parseQuery(lastQuery).epNum === null && (
+                <SortToggle value={sortOrder} onChange={handleSortChange} />
+              )}
               <p className="text-sm text-gray-500 font-medium">
                 {results.length > 0
                   ? `${results.length} 件見つかりました`
                   : "該当する発言が見つかりませんでした"}
               </p>
-              {/* 話数を指定した検索は 1 回分の結果なので、並び替えは出さない */}
-              {results.length > 1 && parseQuery(lastQuery).epNum === null && (
-                <SortToggle value={sortOrder} onChange={handleSortChange} />
-              )}
             </div>
           )
         )}
