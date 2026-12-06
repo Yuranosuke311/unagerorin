@@ -18,6 +18,14 @@ export type SearchResult = {
   youtube_id: string | null;
 };
 
+/** 検索結果の並び順。new = 公開日の新しい回から、old = 古い回から */
+export type SortOrder = "new" | "old";
+export const DEFAULT_SORT_ORDER: SortOrder = "new";
+
+export function parseSortOrder(value: string | null): SortOrder {
+  return value === "old" ? "old" : DEFAULT_SORT_ORDER;
+}
+
 export type ParsedQuery = { epNum: number | null; keyword: string };
 
 function toEpisodeNumber(digits: string): number | null {

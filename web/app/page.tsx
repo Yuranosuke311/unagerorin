@@ -1,7 +1,13 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { getHighlightVariants, parseQuery, type SearchResult } from "@/lib/query";
+import {
+  DEFAULT_SORT_ORDER,
+  getHighlightVariants,
+  parseQuery,
+  type SearchResult,
+  type SortOrder,
+} from "@/lib/query";
 
 // YouTube へのディープリンク。2秒前から再生して聴き始めの文脈を補う
 function toYouTubeUrl(youtubeId: string, startSec: number): string {
@@ -146,6 +152,28 @@ function Deco() {
   );
 }
 
+const SORT_LABELS: Record<SortOrder, string> = { new: "新しい順", old: "古い順" };
+
+function SortToggle({ value, onChange }: { value: SortOrder; onChange: (v: SortOrder) => void }) {
+  return (
+    <div role="group" aria-label="並び順" className="inline-flex rounded-lg border border-gray-200 bg-white p-0.5 text-xs shadow-sm">
+      {(Object.keys(SORT_LABELS) as SortOrder[]).map(key => (
+        <button
+          key={key}
+          type="button"
+          aria-pressed={value === key}
+          onClick={() => onChange(key)}
+          className={`px-3 py-1 rounded-md font-medium transition-colors ${
+            value === key ? "bg-orange-500 text-white" : "text-gray-500 hover:bg-orange-50"
+          }`}
+        >
+          {SORT_LABELS[key]}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 const CARD_ACCENTS = [
   "border-l-sky-400",
   "border-l-green-400",
@@ -163,14 +191,26 @@ export default function Home() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   // 結果を出した時点の検索語。入力欄を書き換えてもハイライトがずれないよう分けて持つ
   const [highlightTerm, setHighlightTerm] = useState("");
+  const [sortOrder, setSortOrder] = useState<SortOrder>(DEFAULT_SORT_ORDER);
+  // 結果を出した時点の検索語。並び順を切り替えたとき、入力欄ではなくこの語で検索し直す
+  const [lastQuery, setLastQuery] = useState("");
   // 連続で検索したとき、前の検索の遅れた応答で結果が上書きされないようにする
   const inFlight = useRef<AbortController | null>(null);
 
-  async function handleSearch(e: React.FormEvent) {
+  function handleSearch(e: React.FormEvent) {
     e.preventDefault();
     const trimmed = query.trim();
     if (!trimmed) return;
+    runSearch(trimmed, sortOrder);
+  }
 
+  function handleSortChange(next: SortOrder) {
+    if (next === sortOrder) return;
+    setSortOrder(next);
+    if (lastQuery) runSearch(lastQuery, next);
+  }
+
+  async function runSearch(trimmed: string, sort: SortOrder) {
     inFlight.current?.abort();
     const controller = new AbortController();
     inFlight.current = controller;
@@ -180,7 +220,8 @@ export default function Home() {
     setErrorMessage(null);
 
     try {
-      const res = await fetch(`/api/search?q=${encodeURIComponent(trimmed)}`, {
+      const params = new URLSearchParams({ q: trimmed, sort });
+      const res = await fetch(`/api/search?${params}`, {
         signal: controller.signal,
       });
       // サーバーが落ちたときは JSON でない応答が返ることがあるので、読めなくても止まらないようにする
@@ -190,6 +231,7 @@ export default function Home() {
       }
       setResults(body.results);
       setHighlightTerm(parseQuery(trimmed).keyword);
+      setLastQuery(trimmed);
     } catch (err) {
       if (controller.signal.aborted) return;
       // 失敗したときに前回の結果が残ると「検索できた」ように見えるので消す
@@ -255,11 +297,17 @@ export default function Home() {
               {errorMessage}
             </p>
           ) : (
-            <p className="text-sm text-gray-500 mb-4 font-medium">
-              {results.length > 0
-                ? `${results.length} 件見つかりました`
-                : "該当する発言が見つかりませんでした"}
-            </p>
+            <div className="flex items-center justify-between gap-3 mb-4 flex-wrap">
+              <p className="text-sm text-gray-500 font-medium">
+                {results.length > 0
+                  ? `${results.length} 件見つかりました`
+                  : "該当する発言が見つかりませんでした"}
+              </p>
+              {/* 話数を指定した検索は 1 回分の結果なので、並び替えは出さない */}
+              {results.length > 1 && parseQuery(lastQuery).epNum === null && (
+                <SortToggle value={sortOrder} onChange={handleSortChange} />
+              )}
+            </div>
           )
         )}
 
