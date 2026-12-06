@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { supabase, SearchResult } from "@/lib/supabase";
+import { useRef, useState } from "react";
+import { getHighlightVariants, parseQuery, type SearchResult } from "@/lib/query";
 
 // YouTube へのディープリンク。2秒前から再生して聴き始めの文脈を補う
 function toYouTubeUrl(youtubeId: string, startSec: number): string {
@@ -20,39 +20,20 @@ function toLineShareUrl(text: string, epNum: number, youtubeUrl: string | null):
   return `https://social-plugins.line.me/lineit/share?url=${encodeURIComponent(youtubeUrl ?? "https://unagerorin.vercel.app")}&text=${encodeURIComponent(body)}`;
 }
 
+// DB の値をそのまま href に入れるので、https 以外（javascript: など）は表示しない
+function isHttpsUrl(url: string | null): url is string {
+  return !!url && url.startsWith("https://");
+}
+
 function formatTime(sec: number): string {
   const m = Math.floor(sec / 60);
   const s = Math.floor(sec % 60);
   return `${m}:${s.toString().padStart(2, "0")}`;
 }
 
-// ひらがな → カタカナ（U+3041–U+3096 → U+30A1–U+30F6）
-function toKatakana(str: string): string {
-  return str.replace(/[ぁ-ゖ]/g, ch =>
-    String.fromCharCode(ch.charCodeAt(0) + 0x60)
-  );
-}
-
-// カタカナ → ひらがな（U+30A1–U+30F6 → U+3041–U+3096）
-function toHiragana(str: string): string {
-  return str.replace(/[ァ-ヶ]/g, ch =>
-    String.fromCharCode(ch.charCodeAt(0) - 0x60)
-  );
-}
-
-/**
- * 検索バリアントを生成する。
- * NFKC 正規化（全角英数→半角、互換漢字の統一）＋ひらがな・カタカナ両形。
- */
-function getSearchVariants(query: string): string[] {
-  const base = query.normalize("NFKC");
-  const variants = new Set([base, toKatakana(base), toHiragana(base)]);
-  return [...variants].filter(Boolean);
-}
-
 function highlight(text: string, query: string): React.ReactNode {
   if (!query) return text;
-  const variants = getSearchVariants(query);
+  const variants = getHighlightVariants(query);
   const escaped = variants.map(v => v.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
   const parts = text.split(new RegExp(`(${escaped.join("|")})`, "gi"));
   const matchRe = new RegExp(`^(${escaped.join("|")})$`, "i");
@@ -174,71 +155,52 @@ const CARD_ACCENTS = [
   "border-l-teal-400",
 ];
 
-/**
- * クエリから話数を抽出する。
- * 対応パターン: "#5", "5話", "第5回", "第5話", "ep5", "5" (単独数字)
- * 返り値: { epNum: number | null, keyword: string } — epNum は検出した話数、keyword は残りのテキスト
- */
-function parseQuery(raw: string): { epNum: number | null; keyword: string } {
-  const s = raw.trim();
-
-  // "#5", "ep5", "EP.5" など
-  const m1 = s.match(/^(?:#|[Ee][Pp]\.?\s*)(\d+)\s*(.*)/);
-  if (m1) return { epNum: parseInt(m1[1]), keyword: m1[2].trim() };
-
-  // "第5回", "第5話"
-  const m2 = s.match(/^第\s*(\d+)\s*[回話]\s*(.*)/);
-  if (m2) return { epNum: parseInt(m2[1]), keyword: m2[2].trim() };
-
-  // "5話"
-  const m3 = s.match(/^(\d+)\s*話\s*(.*)/);
-  if (m3) return { epNum: parseInt(m3[1]), keyword: m3[2].trim() };
-
-  // 単独の数字のみ（前後に文字なし）
-  const m4 = s.match(/^(\d+)$/);
-  if (m4) return { epNum: parseInt(m4[1]), keyword: "" };
-
-  return { epNum: null, keyword: s };
-}
-
 export default function Home() {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SearchResult[]>([]);
   const [loading, setLoading] = useState(false);
   const [searched, setSearched] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  // 結果を出した時点の検索語。入力欄を書き換えてもハイライトがずれないよう分けて持つ
+  const [highlightTerm, setHighlightTerm] = useState("");
+  // 連続で検索したとき、前の検索の遅れた応答で結果が上書きされないようにする
+  const inFlight = useRef<AbortController | null>(null);
 
   async function handleSearch(e: React.FormEvent) {
     e.preventDefault();
-    if (!query.trim()) return;
+    const trimmed = query.trim();
+    if (!trimmed) return;
+
+    inFlight.current?.abort();
+    const controller = new AbortController();
+    inFlight.current = controller;
 
     setLoading(true);
     setSearched(true);
+    setErrorMessage(null);
 
-    const { epNum, keyword } = parseQuery(query.trim());
-
-    let q = supabase.from("search_results").select("*");
-
-    if (epNum !== null) {
-      // 話数フィルタ
-      q = q.eq("episode_number", epNum);
+    try {
+      const res = await fetch(`/api/search?q=${encodeURIComponent(trimmed)}`, {
+        signal: controller.signal,
+      });
+      // サーバーが落ちたときは JSON でない応答が返ることがあるので、読めなくても止まらないようにする
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok || !Array.isArray(body.results)) {
+        throw new Error(body.error ?? "検索に失敗しました。時間をおいてもう一度お試しください");
+      }
+      setResults(body.results);
+      setHighlightTerm(parseQuery(trimmed).keyword);
+    } catch (err) {
+      if (controller.signal.aborted) return;
+      // 失敗したときに前回の結果が残ると「検索できた」ように見えるので消す
+      setResults([]);
+      setErrorMessage(err instanceof Error ? err.message : "検索に失敗しました");
+    } finally {
+      if (inFlight.current === controller) {
+        inFlight.current = null;
+        setLoading(false);
+      }
     }
-
-    if (keyword) {
-      // キーワードフィルタ（ひらがな・カタカナ両対応）
-      const variants = getSearchVariants(keyword);
-      const orFilter = variants.map(v => `text.ilike.%${v}%`).join(",");
-      q = q.or(orFilter);
-    }
-
-    const { data, error } = await q
-      .order("episode_number")
-      .order("start_sec")
-      .limit(100);
-
-    if (error) console.error(error);
-    else setResults(data ?? []);
-
-    setLoading(false);
   }
 
   return (
@@ -259,7 +221,7 @@ export default function Home() {
             value={query}
             onChange={(e) => {
               setQuery(e.target.value);
-              if (!e.target.value.trim()) { setResults([]); setSearched(false); }
+              if (!e.target.value.trim()) { inFlight.current?.abort(); setResults([]); setSearched(false); setErrorMessage(null); }
             }}
             placeholder="キーワード、話数、または「#100 誕生日」"
             className="flex-1 px-4 py-3 rounded-xl bg-white border-2 border-gray-200 focus:outline-none focus:border-orange-400 text-gray-800 placeholder-gray-400 shadow-sm"
@@ -288,11 +250,17 @@ export default function Home() {
 
         {/* 件数 */}
         {searched && !loading && (
-          <p className="text-sm text-gray-500 mb-4 font-medium">
-            {results.length > 0
-              ? `${results.length} 件見つかりました`
-              : "該当する発言が見つかりませんでした"}
-          </p>
+          errorMessage ? (
+            <p role="alert" className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2 mb-4 font-medium">
+              {errorMessage}
+            </p>
+          ) : (
+            <p className="text-sm text-gray-500 mb-4 font-medium">
+              {results.length > 0
+                ? `${results.length} 件見つかりました`
+                : "該当する発言が見つかりませんでした"}
+            </p>
+          )
         )}
 
         {/* 検索結果 */}
@@ -316,7 +284,7 @@ export default function Home() {
                     {r.title}
                   </p>
                   <p className="text-gray-700 text-sm leading-relaxed">
-                    {highlight(r.text, parseQuery(query).keyword || query)}
+                    {highlight(r.text, highlightTerm)}
                   </p>
                 </div>
 
@@ -332,7 +300,7 @@ export default function Home() {
                       ▶ YouTube
                     </a>
                   )}
-                  {r.spotify_url && (
+                  {isHttpsUrl(r.spotify_url) && (
                     <a
                       href={r.spotify_url}
                       target="_blank"

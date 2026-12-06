@@ -140,15 +140,27 @@ def transcribe_chunk(audio_path: Path, api_key: str, prompt: str, min_start: flo
 
     segments = json_repair.loads(text)
     valid = []
-    for s in segments:
+    for s in _iter_dicts(segments):
         try:
-            start = float(s.get("start", 0))
-            float(s.get("end", 0))  # end も検証
-            if start >= min_start:
-                valid.append(s)
-        except (ValueError, TypeError):
-            pass  # 不正な数値を含むセグメントはスキップ
+            # start / end / text が揃っていないセグメントは、後のマージで KeyError になるので捨てる
+            start = float(s["start"])
+            float(s["end"])
+            if not isinstance(s["text"], str):
+                continue
+        except (KeyError, ValueError, TypeError):
+            continue
+        if start >= min_start:
+            valid.append(s)
     return valid
+
+
+def _iter_dicts(value):
+    """Gemini が [[{...}, ...]] のように入れ子で返すことがあるので、辞書だけを平らに取り出す。"""
+    if isinstance(value, dict):
+        yield value
+    elif isinstance(value, list):
+        for item in value:
+            yield from _iter_dicts(item)
 
 
 def dedupe(segments: list[dict]) -> list[dict]:

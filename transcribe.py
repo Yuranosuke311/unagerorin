@@ -124,8 +124,27 @@ def transcribe_episode(audio_path: Path, api_key: str) -> list[dict]:
         text = text[start:end]
 
     segments = json_repair.loads(text)
-    segments = [s for s in segments if float(s.get("start", 0)) >= 25]
+    segments = [s for s in _iter_valid_segments(segments) if float(s["start"]) >= 25]
     return _dedupe_segments(segments)
+
+
+def _iter_valid_segments(value):
+    """start / end / text が揃った辞書だけを返す。
+
+    Gemini は [[{...}, ...]] のように入れ子で返したり、キーを欠いたりすることがある。
+    """
+    if isinstance(value, list):
+        for item in value:
+            yield from _iter_valid_segments(item)
+        return
+    if not isinstance(value, dict) or not isinstance(value.get("text"), str):
+        return
+    try:
+        float(value["start"])
+        float(value["end"])
+    except (KeyError, ValueError, TypeError):
+        return
+    yield value
 
 
 def _dedupe_segments(segments: list[dict]) -> list[dict]:
@@ -166,7 +185,7 @@ def process_episode(ep_num: int, api_key: str) -> bool:
         return False
 
     try:
-        print(f"  #{ep_num}: アップロード＆Gemini処理中... (key: ...{api_key[-6:]})")
+        print(f"  #{ep_num}: アップロード＆Gemini処理中... (key #{API_KEYS.index(api_key) + 1})")
         segments = transcribe_episode(audio_path, api_key)
         save_transcription(ep_num, segments)
         return True
